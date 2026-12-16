@@ -1,0 +1,40 @@
+name: "ClearCheck accessibility scan"
+description: "Run a quick Playwright + axe-core WCAG 2.2 A/AA scan against a public URL and upload a Markdown/JSON report."
+inputs:
+  url:
+    description: "Public URL to scan"
+    required: true
+  viewport:
+    description: "desktop or mobile"
+    required: false
+    default: "desktop"
+outputs:
+  report:
+    description: "Path to the generated Markdown report"
+    value: ${{ steps.scan.outputs.report }}
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: |
+        python -m pip install --quiet playwright
+        python -m playwright install --with-deps chromium
+        curl -fsSL https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js -o axe.min.js
+    - id: scan
+      shell: bash
+      run: |
+        python scan.py "${{ inputs.url }}" "${{ inputs.viewport }}" | tee scan-output.txt
+        report=$(ls -t products/clearcheck_samples/*.md | head -1)
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: clearcheck-report
+        path: |
+          products/clearcheck_samples/*.md
+          products/clearcheck_samples/*.json
+          products/clearcheck_samples/*.png
+          scan-output.txt
